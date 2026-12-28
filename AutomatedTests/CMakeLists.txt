@@ -107,3 +107,9 @@ test(${CMAKE_CURRENT_BINARY_DIR}/PascalStringCPP.cc PROPERTIES PASS_REGULAR_EXPR
 
 test(LocalStatic.cc PROPERTIES PASS_REGULAR_EXPRESSION "OK")
 set_target_properties(LocalStatic PROPERTIES COMPILE_FLAGS -fno-exceptions) # just to make assembly easier to read
+
+if(CMAKE_SYSTEM_NAME MATCHES "RetroPPC")
+    test(WeakBss.cc PROPERTIES PASS_REGULAR_EXPRESSION "OK")
+    # Keep the eight-byte guard immediately before the four-byte indices.
+    target_compile_options(WeakBss PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-toplevel-reorder>)
+endif()
