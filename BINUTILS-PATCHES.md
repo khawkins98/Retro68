@@ -125,6 +125,12 @@ Two guarded sites: once for the initial common-section creation, and once in the
 duplicate-symbol resolution path where a `defweak` symbol should not trigger
 the size zeroing.
 
+A weak external is resolved as a definition. Pass zero as its offset in
+the allocated csect. Passing the common size places the symbol just past
+the storage and can overlap an adjacent smaller object. Ordinary common
+symbols still pass their size. See `AutomatedTests/WeakBss.cc` for a guard
+and two adjacent indices of different widths.
+
 ### 5d. Do not propagate `XCOFF_WAS_UNDEFINED` through weak descriptor
 `bfd/xcofflink.c` (`xcoff_mark_symbol`): when a descriptor's source symbol
 is marked `XCOFF_WAS_UNDEFINED`, the flag was unconditionally propagated to

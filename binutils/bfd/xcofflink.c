@@ -1994,11 +1994,16 @@ xcoff_link_add_symbols (bfd *abfd, struct bfd_link_info *info)
 	  if (xcoff_link_add_symbols_to_hash_table (sym, aux))
 	    {
 	      csect->flags |= SEC_IS_COMMON;
-	      // Retro68: see AutomatedTests/LocalStatic.cc
-	      if (sym.n_sclass != C_AIX_WEAKEXT)
-	        csect->size = 0;
 	      section = csect;
-	      value = aux.x_csect.x_scnlen.u64;
+	      /* A weak definition keeps its allocated csect.  Its value
+		 is an offset within that csect, not the common size.  */
+	      if (sym.n_sclass == C_AIX_WEAKEXT)
+		value = 0;
+	      else
+		{
+		  value = csect->size;
+		  csect->size = 0;
+		}
 	    }
 
 	  break;
