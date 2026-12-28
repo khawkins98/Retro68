@@ -267,6 +267,12 @@ maybe_thunk_body (tree fn, bool force)
   if (!force && !flag_declone_ctor_dtor)
     return 0;
 
+  /* Without COMDAT groups, optional thunking of weak cdtors can leave
+     extern-template callers referring to an unavailable unified entry
+     point.  Keep the normal ABI clones unless thunking is required.  */
+  if (!force && DECL_WEAK (fn) && !HAVE_COMDAT_GROUP)
+    return 0;
+
   /* If function accepts variable arguments, give up.  */
   last_arg = tree_last (TYPE_ARG_TYPES (TREE_TYPE (fn)));
   if (last_arg != void_list_node)
