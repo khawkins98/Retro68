@@ -70,6 +70,7 @@ test(ZeroInitialized.c)
 test(Init.cc PROPERTIES PASS_REGULAR_EXPRESSION "constructor\nmain\ndestructor")
 
 test(StdIO.c PROPERTIES PASS_REGULAR_EXPRESSION "OK")
+test(LongLongIO.c PROPERTIES PASS_REGULAR_EXPRESSION "OK")
 
 if(CMAKE_SYSTEM_NAME MATCHES Retro68)
     add_application(Segments Segment1.c Segment2.c Segments.segmap Test.h Test.c)
