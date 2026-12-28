@@ -33,6 +33,11 @@
 #include <string.h>
 #include <stdlib.h>
 
+#ifndef _REENT_ERRNO
+// Older Newlib versions expose errno only through the reentrancy structure.
+#define _REENT_ERRNO(ptr) ((ptr)->_errno)
+#endif
+
 #include <MacMemory.h>
 #include <Processes.h>
 #include <Files.h>
@@ -116,7 +121,13 @@ int _open_r(struct _reent *reent, const char* name, int flags, int mode)
 
     if(flags & O_CREAT)
     {
-        HCreate(0,0,pname,'????','TEXT');
+        OSErr err = HCreate(0,0,pname,'????','TEXT');
+        if(err != noErr && (err != dupFNErr || (flags & O_EXCL)))
+        {
+            // Never open or truncate after exclusive creation failed.
+            _REENT_ERRNO(reent) = err == dupFNErr ? EEXIST : EIO;
+            return -1;
+        }
     }
 
     OSErr err = HOpenDF(0,0,pname,fsRdWrPerm,&ref);
