@@ -97,11 +97,6 @@ int main(int argc, const char *argv[])
 
     std::string outfile = options["output"].as<std::string>();
     ResourceFile rsrcFile;
-    // Never leave stale dependencies from a failed compilation.
-    if(options.count("depfile"))
-        fs::remove(options["depfile"].as<std::string>());
-
-
     if(options.count("append"))
     {
         rsrcFile.read(outfile);
@@ -171,6 +166,41 @@ int main(int argc, const char *argv[])
                 }
             }
         }
+
+    // Wait until includes and $$read inputs are known before touching a
+    // previous depfile. Never unlink an input, output or directory by mistake.
+    if(options.count("depfile"))
+    {
+        const fs::path depfile = options["depfile"].as<std::string>();
+        try
+        {
+            const auto status = fs::symlink_status(depfile);
+            const auto canonical = fs::weakly_canonical(fs::absolute(depfile));
+            auto conflicts = [&](const std::string& path) {
+                return canonical == fs::weakly_canonical(fs::absolute(path)) ||
+                       (fs::exists(status) && fs::exists(path) && fs::equivalent(depfile, path));
+            };
+            bool invalid = depfile.empty() || (fs::exists(status) && !fs::is_regular_file(status))
+                           || conflicts(outfile);
+            for(const auto& input : world.dependencies)
+                invalid = invalid || conflicts(input);
+            if(options.count("cc"))
+                for(const auto& output : options["cc"].as<std::vector<std::string>>())
+                    invalid = invalid || conflicts(output);
+            if(invalid)
+            {
+                std::cerr << "Expected a separate regular file for --depfile: " << depfile << "\n";
+                return 1;
+            }
+            if(world.hadErrors && fs::exists(status))
+                fs::remove(depfile);
+        }
+        catch(const fs::filesystem_error& e)
+        {
+            std::cerr << "Cannot prepare dependency file: " << e.what() << "\n";
+            return 1;
+        }
+    }
 
     if(world.hadErrors)
         return 1;

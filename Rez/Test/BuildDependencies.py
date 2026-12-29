@@ -91,6 +91,26 @@ add_custom_target(Resources DEPENDS {' '.join('"'+str(x)+'"' for x in outputs)})
     run(rez, read_source, '-o', root/'read.bin', '--depfile', read_dep)
     changed_read = resource_fork(root/'read.bin')
     assert b'changed' in changed_read and original_read != changed_read
+    # An invalid depfile path must not destroy an input or replace an output.
+    def reject_depfile(path, *args):
+        result = subprocess.run([str(rez), *map(str, args), '--depfile', str(path)],
+                                capture_output=True, text=True)
+        assert result.returncode == 1 and '--depfile' in result.stderr, result
+
+    empty = root/'empty'
+    empty.mkdir()
+    original_source = read_source.read_bytes()
+    for path in (empty, read_source, raw, root/'read.bin'):
+        reject_depfile(path, read_source, '-o', root/'read.bin')
+    assert empty.is_dir() and read_source.read_bytes() == original_source
+    assert raw.read_bytes() == b'changed' and resource_fork(root/'read.bin') == changed_read
+    for option in ('--copy', '--data'):
+        reject_depfile(outputs[0], read_source, option, outputs[0], '-o', root/'read.bin')
+    assert resource_payload(outputs[0]) == b'\x03'
+    reject_depfile(source/'a/nested.r', source/'a/Icons.r', '-o', root/'other.bin')
+    reject_depfile(root/'other.bin', read_source, '-o', root/'other.bin')
+    reject_depfile(root/'also.bin', read_source, '-o', root/'other.bin', '--cc', root/'also.bin')
+    assert not (root/'other.bin').exists() and not (root/'also.bin').exists()
     raw.unlink()
     missing = subprocess.run([str(rez), str(read_source), '-o', str(root/'read.bin'), '--depfile', str(read_dep)])
     assert missing.returncode and not read_dep.exists()
