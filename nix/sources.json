@@ -1,14 +1,14 @@
 {
     "multiversal": {
-        "branch": "master",
+        "branch": "remaining-app-contracts-reviewed",
         "description": "Multiversal Interfaces for Classic MacOS",
         "homepage": null,
-        "owner": "autc04",
+        "owner": "khawkins98",
         "repo": "multiversal",
-        "rev": "27c08c654bbd48d23f025741e3a584b59374904a",
-        "sha256": "1b022pvpjw3n6713zq09abgbm0iba6lr16czhjxi1yk23xchny0s",
+        "rev": "b055b75fa2fe8b50d0bbfe0a64d0ba45e635e40b",
+        "sha256": "042vvshvsf5vvgdv4hzs87rc72hivz5mzjvq1yc7xg4pb41vynyc",
         "type": "tarball",
-        "url": "https://github.com/autc04/multiversal/archive/27c08c654bbd48d23f025741e3a584b59374904a.tar.gz",
+        "url": "https://github.com/khawkins98/multiversal/archive/b055b75fa2fe8b50d0bbfe0a64d0ba45e635e40b.tar.gz",
         "url_template": "https://github.com/<owner>/<repo>/archive/<rev>.tar.gz"
     },
     "niv": {

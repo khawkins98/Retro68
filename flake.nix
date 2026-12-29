@@ -3,7 +3,7 @@
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-25.05";
-    multiversal.url = "github:autc04/multiversal";
+    multiversal.url = "github:khawkins98/multiversal/b055b75fa2fe8b50d0bbfe0a64d0ba45e635e40b";
     multiversal.flake = false;
     flake-parts.url = "github:hercules-ci/flake-parts";
   };
