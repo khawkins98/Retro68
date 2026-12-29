@@ -19,7 +19,11 @@ The Retro68 git repository uses submodules; be sure to use the `--recursive` opt
 after cloning. To get the latest changes, use
 
     git pull
-    git submodule update
+    git submodule sync -- multiversal
+    git submodule update --init -- multiversal
+
+This fork pins Multiversal from `khawkins98/multiversal`. The sync step
+updates the URL in existing checkouts that still point to the original repository.
 
 
 Note: There is now experimental support for the [Nix Package Manager](www.nixos.org). If you're a nix user, skip ahead to the [Using Retro68 with Nix](#using-retro68-with-nix) section.

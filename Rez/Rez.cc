@@ -1,4 +1,5 @@
 #include <iostream>
+#include <fstream>
 #include "boost/program_options.hpp"
 #include "boost/filesystem.hpp"
 #include "boost/filesystem/fstream.hpp"
@@ -25,6 +26,7 @@ static void usage()
 
 static void CopyBinaryResources(RezWorld& world, const std::string& fn)
 {
+    world.dependencies.insert(fs::absolute(fn).string());
     ResourceFile copyRsrc;
     if(!copyRsrc.read(fn))
     {
@@ -50,6 +52,7 @@ int main(int argc, const char *argv[])
         ("include,I", po::value<std::vector<std::string>>(), "add include file path")
         ("copy", po::value<std::vector<std::string>>(), "copy resources from other resource file")
         ("cc", po::value<std::vector<std::string>>(), "also write output to another file")
+        ("depfile", po::value<std::string>(), "write Make-compatible dependencies for the primary output")
         ("debug,d", "debug logging")
         ("data", po::value<std::string>(), "copy data fork from another file")
     ;
@@ -94,7 +97,6 @@ int main(int argc, const char *argv[])
 
     std::string outfile = options["output"].as<std::string>();
     ResourceFile rsrcFile;
-
     if(options.count("append"))
     {
         rsrcFile.read(outfile);
@@ -105,6 +107,7 @@ int main(int argc, const char *argv[])
     if(options.count("data"))
     {
         std::string fn = options["data"].as<std::string>();
+        world.dependencies.insert(fs::absolute(fn).string());
         ResourceFile dataFile;
         if(!dataFile.read(fn))
             world.problem(Diagnostic(Diagnostic::error, "Could not read dataresource file " + fn, yy::location()));
@@ -118,6 +121,7 @@ int main(int argc, const char *argv[])
     if(options.count("input"))
         for(std::string fn : options["input"].as<std::vector<std::string>>())
         {
+            world.dependencies.insert(fs::absolute(fn).string());
             fs::path path(fn);
             if(path.extension() == ".rsrc" || path.extension() == ".bin")
             {
@@ -163,6 +167,41 @@ int main(int argc, const char *argv[])
             }
         }
 
+    // Wait until includes and $$read inputs are known before touching a
+    // previous depfile. Never unlink an input, output or directory by mistake.
+    if(options.count("depfile"))
+    {
+        const fs::path depfile = options["depfile"].as<std::string>();
+        try
+        {
+            const auto status = fs::symlink_status(depfile);
+            const auto canonical = fs::weakly_canonical(fs::absolute(depfile));
+            auto conflicts = [&](const std::string& path) {
+                return canonical == fs::weakly_canonical(fs::absolute(path)) ||
+                       (fs::exists(status) && fs::exists(path) && fs::equivalent(depfile, path));
+            };
+            bool invalid = depfile.empty() || (fs::exists(status) && !fs::is_regular_file(status))
+                           || conflicts(outfile);
+            for(const auto& input : world.dependencies)
+                invalid = invalid || conflicts(input);
+            if(options.count("cc"))
+                for(const auto& output : options["cc"].as<std::vector<std::string>>())
+                    invalid = invalid || conflicts(output);
+            if(invalid)
+            {
+                std::cerr << "Expected a separate regular file for --depfile: " << depfile << "\n";
+                return 1;
+            }
+            if(world.hadErrors && fs::exists(status))
+                fs::remove(depfile);
+        }
+        catch(const fs::filesystem_error& e)
+        {
+            std::cerr << "Cannot prepare dependency file: " << e.what() << "\n";
+            return 1;
+        }
+    }
+
     if(world.hadErrors)
         return 1;
 
@@ -182,5 +221,23 @@ int main(int argc, const char *argv[])
             rsrcFile.write(ccFile);
         }
 
+    if(options.count("depfile"))
+    {
+        auto escape = [](const std::string& path) {
+            std::string result;
+            for(char c : path)
+            {
+                if(c == '$') result += "$$";
+                else { if(c == ' ' || c == '#' || c == '\t' || c == ':' || c == '\\') result += '\\'; result += c; }
+            }
+            return result;
+        };
+        std::ofstream dep(options["depfile"].as<std::string>());
+        dep << escape(fs::absolute(outfile).string()) << ":";
+        for(const auto& file : world.dependencies) dep << " " << escape(file);
+        dep << "\n";
+        dep.close();
+        if(!dep) { std::cerr << "Could not write dependency file\n"; return 1; }
+    }
     return 0;
 }
